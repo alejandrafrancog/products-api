@@ -19,7 +19,7 @@ REST API (C# .NET PostgreSQL Docker Kubernetes)
 
 La ruta de productos es `/v{version}/api/products`
 La version actual es `v1`. 
-El contrato OpenAPI se publica en `/openapi/v1.json` y la UI de Scalar en `/scalar`, ambos con `ASPNETCORE_ENVIRONMENT=Development`.
+El contrato OpenAPI se publica en `/openapi/v1.json` y la UI de Scalar en `/scalar/` (tambien `/scalar/v1`), ambos con `ASPNETCORE_ENVIRONMENT=Development`.
 
 ## Stock mínimo
 
