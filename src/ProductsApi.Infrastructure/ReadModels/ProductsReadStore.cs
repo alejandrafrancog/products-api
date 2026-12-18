@@ -34,5 +34,13 @@ internal sealed class ProductsReadStore(AppDbContext db) : IProductsReadStore
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<ProductResponse>> ListLowStockAsync(int threshold, CancellationToken ct = default)
+        => await db.Products.AsNoTracking()
+            .Where(p => p.Stock <= threshold)
+            .OrderBy(p => p.Stock)
+            .ThenBy(p => p.Id)
+            .Select(p => new ProductResponse(p.Id, p.Name, p.Description, p.Price, p.Stock, p.CreatedAt, p.UpdatedAt))
+            .ToListAsync(ct);
+
     public async Task<int> CountAsync(CancellationToken ct) => await db.Products.CountAsync(ct);
 }

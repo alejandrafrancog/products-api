@@ -1,0 +1,46 @@
+replicaCount: 1
+
+image:
+  repository: products-api
+  tag: "1.0"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+
+configMap:
+  name: products-api-config
+  aspnetcoreEnvironment: Development
+  aspnetcoreHttpPorts: "8080"
+  minimumStock: "0"
+
+secret:
+  name: products-api-secret
+
+postgres:
+  image:
+    repository: postgres
+    tag: "17-alpine"
+    pullPolicy: IfNotPresent
+  database: ""
+  user: ""
+  password: ""
+  storage: 1Gi
+  initConfigMapName: products-db-init
+
+probes:
+  readiness:
+    initialDelaySeconds: 5
+    periodSeconds: 10
+  liveness:
+    initialDelaySeconds: 10
+    periodSeconds: 20
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi

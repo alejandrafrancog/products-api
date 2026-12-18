@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.configMap.name }}
+  labels:
+    app.kubernetes.io/name: {{ .Chart.Name }}
+data:
+  ASPNETCORE_ENVIRONMENT: {{ .Values.configMap.aspnetcoreEnvironment | quote }}
+  ASPNETCORE_HTTP_PORTS: {{ .Values.configMap.aspnetcoreHttpPorts | quote }}
+  ProductSettings__MinimumStock: {{ .Values.configMap.minimumStock | quote }}

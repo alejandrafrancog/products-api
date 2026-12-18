@@ -11,7 +11,7 @@ public sealed record PatchProductCommand(int Id, string? Name, string? Descripti
 
 internal sealed class PatchProductCommandValidator : AbstractValidator<PatchProductCommand>
 {
-    public PatchProductCommandValidator()
+    public PatchProductCommandValidator(ProductSettings settings)
     {
         RuleFor(x => x.Id).GreaterThan(0);
         RuleFor(x => x)
@@ -22,7 +22,7 @@ internal sealed class PatchProductCommandValidator : AbstractValidator<PatchProd
         RuleFor(x => x.Name!).ValidName().OverridePropertyName("Name").When(x => x.Name is not null);
         RuleFor(x => x.Description).ValidDescription();
         RuleFor(x => x.Price!.Value).ValidPrice().OverridePropertyName("Price").When(x => x.Price is not null);
-        RuleFor(x => x.Stock!.Value).ValidStock().OverridePropertyName("Stock").When(x => x.Stock is not null);
+        RuleFor(x => x.Stock!.Value).ValidStock(settings.MinimumStock).OverridePropertyName("Stock").When(x => x.Stock is not null);
     }
 }
 

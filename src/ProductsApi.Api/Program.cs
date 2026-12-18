@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using ProductsApi.Api.Endpoints;
 using ProductsApi.Api.ExceptionHandling;
 using ProductsApi.Application;
+using ProductsApi.Application.Products;
 using ProductsApi.Infrastructure;
 using Scalar.AspNetCore;
 
@@ -13,9 +14,12 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 // Composition Root: Application (mediator, handlers, validadores) + Infrastructure (EF Core + PostgreSQL)
-builder.Services.AddApplication();
-builder.Services.AddInfrastructure(builder.Configuration);
+var minimumStock = builder.Configuration.GetValue<int?>(
+    $"{ProductSettings.SectionName}:{nameof(ProductSettings.MinimumStock)}")
+    ?? ProductSettings.DefaultMinimumStock;
 
+builder.Services.AddApplication(new ProductSettings(minimumStock));
+builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 
@@ -27,6 +31,7 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference();
 }
 
+app.MapHealthEndpoints();
 app.MapProductsEndpoints();
 
 app.Run();

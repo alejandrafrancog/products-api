@@ -4,7 +4,7 @@
 -- Base de datos: bootcamp_db (PostgreSQL 15+)
 --
 -- Antes de ejecutarlo, crear el usuario y la base (conectado como superusuario, ej. postgres):
---   CREATE USER bootcamp_user WITH PASSWORD 'Bootcamp#2026';
+--   CREATE USER bootcamp_user WITH PASSWORD '<password>';
 --   CREATE DATABASE bootcamp_db OWNER bootcamp_user;
 -- y luego ejecutar este script conectado a bootcamp_db con bootcamp_user.
 -- La clave debe coincidir con ConnectionStrings:BootcampDb de la API.
