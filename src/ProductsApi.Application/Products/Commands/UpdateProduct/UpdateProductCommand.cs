@@ -5,7 +5,6 @@ using FluentValidation;
 
 namespace ProductsApi.Application.Products.Commands.UpdateProduct;
 
-/// <summary>Reemplazo completo del producto (PUT).</summary>
 public sealed record UpdateProductCommand(int Id, string Name, string? Description, decimal Price, int Stock)
     : ICommand<ProductResponse>;
 
