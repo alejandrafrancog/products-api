@@ -15,7 +15,13 @@ REST API (C# .NET PostgreSQL Docker Kubernetes)
 - `GET /health`
 - `GET /health/ready`
 
-## Stock minimo
+## Versionado y contrato
+
+La ruta de productos es `/v{version}/api/products`
+La version actual es `v1`. 
+El contrato OpenAPI se publica en `/openapi/v1.json` y la UI de Scalar en `/scalar/` (tambien `/scalar/v1`), ambos con `ASPNETCORE_ENVIRONMENT=Development`.
+
+## Stock mínimo
 
 El valor se configura con `ProductSettings:MinimumStock` (variable de entorno `ProductSettings__MinimumStock`). POST, PUT y PATCH rechazan stock menor al configurado.
 
