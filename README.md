@@ -1,2 +1,24 @@
 # Products API
 REST API (C# .NET PostgreSQL Docker Kubernetes)
+
+## Endpoints
+
+- `GET /v1/api/products?search=`
+- `GET /v1/api/products/low-stock?threshold=`
+- `GET /v1/api/products/count`
+- `GET /v1/api/products/{id}`
+- `POST /v1/api/products`
+- `PUT /v1/api/products/{id}`
+- `PATCH /v1/api/products/{id}`
+- `PATCH /v1/api/products/{id}/stock`
+- `DELETE /v1/api/products/{id}`
+- `GET /health`
+- `GET /health/ready`
+
+## Stock minimo
+
+El valor se configura con `ProductSettings:MinimumStock` (variable de entorno `ProductSettings__MinimumStock`). POST, PUT y PATCH rechazan stock menor al configurado.
+
+## Kubernetes
+
+Ver `k8s/README.md` para manifiestos y `helm/products-api/README.md` para Helm.

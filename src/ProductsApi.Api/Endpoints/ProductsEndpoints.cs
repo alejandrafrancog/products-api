@@ -1,8 +1,10 @@
 using ProductsApi.Application.Abstractions.Messaging;
+using ProductsApi.Application.Products;
 using ProductsApi.Application.Products.Commands.CreateProduct;
 using ProductsApi.Application.Products.Commands.DeleteProduct;
 using ProductsApi.Application.Products.Commands.PatchProduct;
 using ProductsApi.Application.Products.Commands.UpdateProduct;
+using ProductsApi.Application.Products.Commands.UpdateProductStock;
 using ProductsApi.Application.Products.Queries;
 
 namespace ProductsApi.Api.Endpoints;
@@ -12,6 +14,8 @@ public sealed record UpdateProductRequest(string Name, string? Description, deci
 
 /// <summary>Cuerpo del PATCH: solo se modifican los campos enviados.</summary>
 public sealed record PatchProductRequest(string? Name, string? Description, decimal? Price, int? Stock);
+
+public sealed record UpdateProductStockRequest(int Stock);
 
 /// <summary>
 /// La presentacion solo conoce ISender: GET -> Query; POST/PUT/PATCH/DELETE -> Command.
@@ -29,16 +33,22 @@ public static class ProductsEndpoints
             .WithName("GetProducts")
             .WithSummary("Lista los productos (filtro opcional por nombre).");
 
+        group.MapGet("/low-stock", async (int? threshold, ISender sender, ProductSettings settings, CancellationToken ct)
+                => TypedResults.Ok(await sender.Send(
+                    new GetLowStockProductsQuery(threshold ?? settings.MinimumStock), ct)))
+            .WithName("GetLowStockProducts")
+            .WithSummary("Lista los productos con stock menor o igual al umbral configurado.");
+
+        group.MapGet("/count", async (ISender sender, CancellationToken ct)
+                => TypedResults.Ok(await sender.Send(new CountAllProductsQuery(), ct)))
+            .WithName("CountProducts")
+            .WithSummary("Cuenta la cantidad total de productos.");
+
         group.MapGet("/{id:int}", async (int id, ISender sender, CancellationToken ct)
                 => TypedResults.Ok(await sender.Send(new GetProductByIdQuery(id), ct)))
             .WithName("GetProductById")
             .WithSummary("Obtiene un producto por id.")
             .ProducesProblem(StatusCodes.Status404NotFound);
-
-        group.MapGet("/count", async(ISender sender, CancellationToken ct) => 
-            TypedResults.Ok(await sender.Send(new CountAllProductsQuery(), ct)))
-            .WithName("CountProducts")
-            .WithSummary("Cuenta la cantidad total de productos");
 
         // ---------- Commands ----------
         group.MapPost("/", async (CreateProductCommand command, ISender sender, CancellationToken ct) =>
@@ -63,6 +73,13 @@ public static class ProductsEndpoints
                     new PatchProductCommand(id, body.Name, body.Description, body.Price, body.Stock), ct)))
             .WithName("PatchProduct")
             .WithSummary("Modifica solo los campos enviados.")
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapPatch("/{id:int}/stock", async (int id, UpdateProductStockRequest body, ISender sender, CancellationToken ct)
+                => TypedResults.Ok(await sender.Send(new UpdateProductStockCommand(id, body.Stock), ct)))
+            .WithName("UpdateProductStock")
+            .WithSummary("Actualiza el stock de un producto.")
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound);
 

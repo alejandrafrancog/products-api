@@ -10,12 +10,12 @@ public sealed record CreateProductCommand(string Name, string? Description, deci
 /// <summary>Validacion de formato (400). Se ejecuta automaticamente en el ValidationBehavior.</summary>
 internal sealed class CreateProductCommandValidator : AbstractValidator<CreateProductCommand>
 {
-    public CreateProductCommandValidator()
+    public CreateProductCommandValidator(ProductSettings settings)
     {
         RuleFor(x => x.Name).ValidName();
         RuleFor(x => x.Description).ValidDescription();
         RuleFor(x => x.Price).ValidPrice();
-        RuleFor(x => x.Stock).ValidStock();
+        RuleFor(x => x.Stock).ValidStock(settings.MinimumStock);
     }
 }
 

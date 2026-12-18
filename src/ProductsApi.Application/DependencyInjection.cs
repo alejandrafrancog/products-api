@@ -3,15 +3,20 @@ using Microsoft.Extensions.DependencyInjection;
 using ProductsApi.Application.Abstractions.Messaging;
 using ProductsApi.Application.Behaviors;
 using ProductsApi.Application.Messaging;
+using ProductsApi.Application.Products;
 
 namespace ProductsApi.Application;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddApplication(this IServiceCollection services)
+    public static IServiceCollection AddApplication(this IServiceCollection services, ProductSettings productSettings)
     {
+        if (productSettings.MinimumStock < 0)
+            throw new InvalidOperationException("ProductSettings:MinimumStock no puede ser negativo.");
+
         var assembly = typeof(DependencyInjection).Assembly;
 
+        services.AddSingleton(productSettings);
         services.AddScoped<ISender, Sender>();
 
         // Registra todos los handlers (commands y queries) del ensamblado.
