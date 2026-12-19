@@ -2,6 +2,7 @@ using ProductsApi.Application.Abstractions.Messaging;
 using ProductsApi.Application.Common;
 using ProductsApi.Domain.Products;
 using FluentValidation;
+using Microsoft.Extensions.Logging;
 
 namespace ProductsApi.Application.Products.Commands.UpdateProduct;
 
@@ -23,7 +24,8 @@ internal sealed class UpdateProductCommandValidator : AbstractValidator<UpdatePr
 internal sealed class UpdateProductCommandHandler(
     IProductRepository repository,
     IUnitOfWork unitOfWork,
-    TimeProvider timeProvider) : ICommandHandler<UpdateProductCommand, ProductResponse>
+    TimeProvider timeProvider,
+    ILogger<UpdateProductCommandHandler> logger) : ICommandHandler<UpdateProductCommand, ProductResponse>
 {
     public async Task<ProductResponse> Handle(UpdateProductCommand command, CancellationToken ct)
     {
@@ -35,6 +37,7 @@ internal sealed class UpdateProductCommandHandler(
             timeProvider.GetUtcNow().UtcDateTime);
 
         await unitOfWork.SaveChangesAsync(ct); // EF detecta los cambios (tracking) y genera el UPDATE
+        logger.LogInformation("Producto actualizado {ProductId} {ProductName}", product.Id, product.Name);
 
         return product.ToResponse();
     }
