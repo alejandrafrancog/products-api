@@ -8,3 +8,10 @@ data:
   ASPNETCORE_ENVIRONMENT: Development
   ASPNETCORE_HTTP_PORTS: "8080"
   ProductSettings__MinimumStock: "0"
+  Serilog__MinimumLevel__Default: Debug
+  Serilog__MinimumLevel__Override__Microsoft.AspNetCore: Warning
+  Serilog__MinimumLevel__Override__Microsoft.EntityFrameworkCore: Warning
+  Serilog__MinimumLevel__Override__Microsoft.EntityFrameworkCore.Database.Connection: Fatal
+  Serilog__MinimumLevel__Override__Microsoft.EntityFrameworkCore.Query: Fatal
+  Serilog__MinimumLevel__Override__System: Warning
+  Seq__ServerUrl: http://seq.logging.svc.cluster.local:5341
