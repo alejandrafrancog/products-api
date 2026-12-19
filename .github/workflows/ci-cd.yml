@@ -80,7 +80,7 @@ jobs:
     needs: ci
     runs-on: [self-hosted, Windows, X64]
     timeout-minutes: 10
-    environment: local
+    environment: products-api
 
     steps:
       - name: Checkout
@@ -111,7 +111,7 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($env:POSTGRES_DB) -or
               [string]::IsNullOrWhiteSpace($env:POSTGRES_USER) -or
               [string]::IsNullOrWhiteSpace($env:POSTGRES_PASSWORD)) {
-            throw 'Faltan secrets POSTGRES_DB, POSTGRES_USER o POSTGRES_PASSWORD del environment local.'
+            throw 'Faltan secrets POSTGRES_DB, POSTGRES_USER o POSTGRES_PASSWORD del environment products-api.'
           }
 
           helm upgrade --install products-api ./helm/products-api `
