@@ -126,7 +126,7 @@ jobs:
             --set-string postgres.database="$POSTGRES_DB" \
             --set-string postgres.user="$POSTGRES_USER" \
             --set-string postgres.password="$POSTGRES_PASSWORD" \
-            --rollback-on-failure \
+            --atomic \
             --timeout 3m
 
       - name: Verify deployment and API
