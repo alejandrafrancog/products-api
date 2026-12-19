@@ -6,4 +6,7 @@
   </Folder>
   <Folder Name="/src/ProductsApi.Api/" />
   <Project Path="src/ProductsApi.Api/ProductsApi.csproj" />
+  <Folder Name="/tests/">
+    <Project Path="tests/ProductsApi.Domain.Tests/ProductsApi.Domain.Tests.csproj" />
+  </Folder>
 </Solution>
