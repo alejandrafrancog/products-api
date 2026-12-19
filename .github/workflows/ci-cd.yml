@@ -1,0 +1,162 @@
+name: CI-CD ProductsApi
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Build, test and publish
+    runs-on: ubuntu-latest
+    outputs:
+      image_tag: ${{ steps.meta.outputs.tag }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set image tag
+        id: meta
+        shell: bash
+        run: echo "tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore ProductsApi.slnx
+
+      - name: Build
+        run: dotnet build ProductsApi.slnx --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test ProductsApi.slnx --configuration Release --no-build --verbosity normal
+
+      - name: Setup Helm
+        uses: azure/setup-helm@v4
+
+      - name: Validate Helm chart
+        run: |
+          helm lint helm/products-api
+          helm template products-api helm/products-api \
+            --namespace products-api \
+            --set-string postgres.database=bootcamp_db \
+            --set-string postgres.user=bootcamp_user \
+            --set-string postgres.password=ci-placeholder > /dev/null
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: |
+            docker.io/${{ secrets.DOCKERHUB_USERNAME }}/products-api:${{ steps.meta.outputs.tag }}
+            docker.io/${{ secrets.DOCKERHUB_USERNAME }}/products-api:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  cd:
+    name: Deploy to local Minikube
+    needs: ci
+    runs-on: [self-hosted, Linux, X64]
+    timeout-minutes: 10
+    environment: products-api
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify Minikube context
+        shell: bash
+        run: |
+          minikube status
+          kubectl config use-context minikube
+          kubectl cluster-info
+          helm version --short
+
+      - name: Deploy Seq
+        shell: bash
+        run: |
+          kubectl apply -f k8s/seq/00-namespace.yaml
+          kubectl apply -f k8s/seq
+          kubectl rollout status deployment/seq --namespace logging --timeout=120s
+
+      - name: Deploy API with Helm
+        shell: bash
+        env:
+          POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
+          POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          IMAGE_TAG: ${{ needs.ci.outputs.image_tag }}
+        run: |
+          if [ -z "$POSTGRES_DB" ] || [ -z "$POSTGRES_USER" ] || [ -z "$POSTGRES_PASSWORD" ]; then
+            echo 'Faltan secrets POSTGRES_DB, POSTGRES_USER o POSTGRES_PASSWORD del environment products-api.'
+            exit 1
+          fi
+
+          helm upgrade --install products-api ./helm/products-api \
+            --namespace products-api \
+            --create-namespace \
+            --set image.repository=docker.io/${DOCKERHUB_USERNAME}/products-api \
+            --set-string image.tag="${IMAGE_TAG}" \
+            --set image.pullPolicy=Always \
+            --set-string configMap.minimumStock=0 \
+            --set-string postgres.database="$POSTGRES_DB" \
+            --set-string postgres.user="$POSTGRES_USER" \
+            --set-string postgres.password="$POSTGRES_PASSWORD" \
+            --rollback-on-failure \
+            --timeout 3m
+
+      - name: Verify deployment and API
+        shell: bash
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          IMAGE_TAG: ${{ needs.ci.outputs.image_tag }}
+        run: |
+          expected_image="docker.io/${DOCKERHUB_USERNAME}/products-api:${IMAGE_TAG}"
+
+          helm status products-api --namespace products-api
+          kubectl rollout status deployment/products-api --namespace products-api --timeout=120s
+
+          actual_image=$(kubectl get deployment products-api \
+            --namespace products-api \
+            -o jsonpath="{.spec.template.spec.containers[?(@.name=='api')].image}")
+          if [ "$actual_image" != "$expected_image" ]; then
+            echo "Imagen incorrecta. Esperada: $expected_image. Desplegada: $actual_image"
+            exit 1
+          fi
+
+          kubectl get pods,services --namespace products-api
+
+          smoke_pod="products-api-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          kubectl run "$smoke_pod" \
+            --namespace products-api \
+            --image=curlimages/curl:8.12.1 \
+            --image-pull-policy=IfNotPresent \
+            --restart=Never \
+            --attach=true \
+            --rm \
+            --command -- \
+            curl --fail --silent --show-error --retry 10 --retry-delay 2 --max-time 10 \
+              http://products-api/v1/api/products
