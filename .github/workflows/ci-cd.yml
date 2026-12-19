@@ -89,6 +89,7 @@ jobs:
       - name: Verify Minikube context
         shell: bash
         run: |
+          minikube update-context
           minikube status
           kubectl config use-context minikube
           kubectl cluster-info
