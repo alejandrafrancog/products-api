@@ -78,7 +78,7 @@ jobs:
   cd:
     name: Deploy to local Minikube
     needs: ci
-    runs-on: [self-hosted, Windows, X64]
+    runs-on: [self-hosted, Linux, X64]
     timeout-minutes: 10
     environment: products-api
 
@@ -87,7 +87,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Verify Minikube context
-        shell: powershell
+        shell: bash
         run: |
           minikube status
           kubectl config use-context minikube
@@ -95,69 +95,68 @@ jobs:
           helm version --short
 
       - name: Deploy Seq
-        shell: powershell
+        shell: bash
         run: |
           kubectl apply -f k8s/seq/00-namespace.yaml
           kubectl apply -f k8s/seq
           kubectl rollout status deployment/seq --namespace logging --timeout=120s
 
       - name: Deploy API with Helm
-        shell: powershell
+        shell: bash
         env:
           POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
           POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
           POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          IMAGE_TAG: ${{ needs.ci.outputs.image_tag }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:POSTGRES_DB) -or
-              [string]::IsNullOrWhiteSpace($env:POSTGRES_USER) -or
-              [string]::IsNullOrWhiteSpace($env:POSTGRES_PASSWORD)) {
-            throw 'Faltan secrets POSTGRES_DB, POSTGRES_USER o POSTGRES_PASSWORD del environment products-api.'
-          }
+          if [ -z "$POSTGRES_DB" ] || [ -z "$POSTGRES_USER" ] || [ -z "$POSTGRES_PASSWORD" ]; then
+            echo 'Faltan secrets POSTGRES_DB, POSTGRES_USER o POSTGRES_PASSWORD del environment products-api.'
+            exit 1
+          fi
 
-          helm upgrade --install products-api ./helm/products-api `
-            --namespace products-api `
-            --create-namespace `
-            --set image.repository=docker.io/${{ secrets.DOCKERHUB_USERNAME }}/products-api `
-            --set-string image.tag=${{ needs.ci.outputs.image_tag }} `
-            --set image.pullPolicy=Always `
-            --set-string configMap.minimumStock=0 `
-            --set-string postgres.database="$env:POSTGRES_DB" `
-            --set-string postgres.user="$env:POSTGRES_USER" `
-            --set-string postgres.password="$env:POSTGRES_PASSWORD" `
-            --rollback-on-failure `
+          helm upgrade --install products-api ./helm/products-api \
+            --namespace products-api \
+            --create-namespace \
+            --set image.repository=docker.io/${DOCKERHUB_USERNAME}/products-api \
+            --set-string image.tag="${IMAGE_TAG}" \
+            --set image.pullPolicy=Always \
+            --set-string configMap.minimumStock=0 \
+            --set-string postgres.database="$POSTGRES_DB" \
+            --set-string postgres.user="$POSTGRES_USER" \
+            --set-string postgres.password="$POSTGRES_PASSWORD" \
+            --rollback-on-failure \
             --timeout 3m
 
       - name: Verify deployment and API
-        shell: powershell
+        shell: bash
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          IMAGE_TAG: ${{ needs.ci.outputs.image_tag }}
         run: |
-          $expectedImage = "docker.io/${{ secrets.DOCKERHUB_USERNAME }}/products-api:${{ needs.ci.outputs.image_tag }}"
+          expected_image="docker.io/${DOCKERHUB_USERNAME}/products-api:${IMAGE_TAG}"
 
           helm status products-api --namespace products-api
-          if ($LASTEXITCODE -ne 0) { throw 'El release de Helm no esta disponible.' }
-
           kubectl rollout status deployment/products-api --namespace products-api --timeout=120s
-          if ($LASTEXITCODE -ne 0) { throw 'El Deployment no completo el rollout.' }
 
-          $actualImage = kubectl get deployment products-api `
-            --namespace products-api `
-            -o jsonpath="{.spec.template.spec.containers[?(@.name=='api')].image}"
-          if ($actualImage -ne $expectedImage) {
-            throw "Imagen incorrecta. Esperada: $expectedImage. Desplegada: $actualImage"
-          }
+          actual_image=$(kubectl get deployment products-api \
+            --namespace products-api \
+            -o jsonpath="{.spec.template.spec.containers[?(@.name=='api')].image}")
+          if [ "$actual_image" != "$expected_image" ]; then
+            echo "Imagen incorrecta. Esperada: $expected_image. Desplegada: $actual_image"
+            exit 1
+          fi
 
           kubectl get pods,services --namespace products-api
 
-          $smokePod = "products-api-smoke-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          kubectl run $smokePod `
-            --namespace products-api `
-            --image=curlimages/curl:8.12.1 `
-            --image-pull-policy=IfNotPresent `
-            --restart=Never `
-            --attach=true `
-            --rm `
-            --command -- `
-            curl --fail --silent --show-error --retry 10 --retry-delay 2 --max-time 10 `
+          smoke_pod="products-api-smoke-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          kubectl run "$smoke_pod" \
+            --namespace products-api \
+            --image=curlimages/curl:8.12.1 \
+            --image-pull-policy=IfNotPresent \
+            --restart=Never \
+            --attach=true \
+            --rm \
+            --command -- \
+            curl --fail --silent --show-error --retry 10 --retry-delay 2 --max-time 10 \
               http://products-api/v1/api/products
-          if ($LASTEXITCODE -ne 0) {
-            throw 'La prueba HTTP de la API fallo.'
-          }
