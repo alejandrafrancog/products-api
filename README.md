@@ -1,6 +1,163 @@
 # Products API
 REST API (C# .NET PostgreSQL Docker Kubernetes)
 
+## Requisitos
+
+- .NET 10 SDK
+- kubectl, Minikube y Helm
+- Docker y Docker Compose (opcional)
+
+## Ejecutar en Kubernetes (Minikube)
+
+```bash
+minikube start --driver=docker
+minikube image build -t products-api:1.0 .
+kubectl apply -f k8s/seq/
+```
+
+Crear el Secret.
+
+PowerShell:
+
+```powershell
+$env:POSTGRES_DB = "<database>"
+$env:POSTGRES_USER = "<user>"
+$env:POSTGRES_PASSWORD = "<password>"
+$env:CONNECTION_STRING = "Host=postgres;Port=5432;Database=$env:POSTGRES_DB;Username=$env:POSTGRES_USER;Password=$env:POSTGRES_PASSWORD"
+
+kubectl create secret generic products-api-secret `
+  --from-literal="POSTGRES_DB=$env:POSTGRES_DB" `
+  --from-literal="POSTGRES_USER=$env:POSTGRES_USER" `
+  --from-literal="POSTGRES_PASSWORD=$env:POSTGRES_PASSWORD" `
+  --from-literal="ConnectionStrings__BootcampDb=$env:CONNECTION_STRING" `
+  --dry-run=client -o yaml | kubectl apply -f -
+```
+
+Bash:
+
+```bash
+export POSTGRES_DB="<database>"
+export POSTGRES_USER="<user>"
+read -sr POSTGRES_PASSWORD
+echo
+export POSTGRES_PASSWORD
+export CONNECTION_STRING="Host=postgres;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+
+kubectl create secret generic products-api-secret \
+  --from-literal="POSTGRES_DB=${POSTGRES_DB}" \
+  --from-literal="POSTGRES_USER=${POSTGRES_USER}" \
+  --from-literal="POSTGRES_PASSWORD=${POSTGRES_PASSWORD}" \
+  --from-literal="ConnectionStrings__BootcampDb=${CONNECTION_STRING}" \
+  --dry-run=client -o yaml | kubectl apply -f -
+```
+
+Desplegar:
+
+```bash
+kubectl apply -f k8s/configmap.yaml
+kubectl apply -f k8s/postgres-init-configmap.yaml
+kubectl apply -f k8s/postgres.yaml
+kubectl apply -f k8s/deployment.yaml
+kubectl apply -f k8s/service.yaml
+kubectl rollout status deployment/products-db
+kubectl rollout status deployment/products-api
+```
+
+Acceso:
+
+```bash
+kubectl port-forward service/products-api 9090:80
+minikube service seq-ui -n logging --url
+```
+
+API: `http://localhost:9090`.
+
+## Ejecutar con Helm
+
+```bash
+minikube start --driver=docker
+minikube image build -t products-api:1.0 .
+kubectl apply -f k8s/seq/
+```
+
+PowerShell:
+
+```powershell
+$env:POSTGRES_DB = "<database>"
+$env:POSTGRES_USER = "<user>"
+$env:POSTGRES_PASSWORD = "<password>"
+
+helm upgrade --install products-api ./helm/products-api `
+  --namespace products-api `
+  --create-namespace `
+  --set-string "postgres.database=$env:POSTGRES_DB" `
+  --set-string "postgres.user=$env:POSTGRES_USER" `
+  --set-string "postgres.password=$env:POSTGRES_PASSWORD"
+```
+
+Bash:
+
+```bash
+export POSTGRES_DB="<database>"
+export POSTGRES_USER="<user>"
+read -sr POSTGRES_PASSWORD
+echo
+export POSTGRES_PASSWORD
+
+helm upgrade --install products-api ./helm/products-api \
+  --namespace products-api \
+  --create-namespace \
+  --set-string "postgres.database=$POSTGRES_DB" \
+  --set-string "postgres.user=$POSTGRES_USER" \
+  --set-string "postgres.password=$POSTGRES_PASSWORD"
+```
+
+Acceso:
+
+```bash
+kubectl port-forward -n products-api service/products-api 9090:80
+```
+
+API: `http://localhost:9090`.
+
+## Ejecutar en local
+
+Requiere PostgreSQL con la base `bootcamp_db` y los scripts de `db/init/`.
+
+PowerShell:
+
+```powershell
+$env:ConnectionStrings__BootcampDb = "Host=localhost;Port=5432;Database=bootcamp_db;Username=bootcamp_user;Password=<password>"
+dotnet run --project src/ProductsApi.Api/ProductsApi.csproj
+```
+
+Bash:
+
+```bash
+export ConnectionStrings__BootcampDb="Host=localhost;Port=5432;Database=bootcamp_db;Username=bootcamp_user;Password=<password>"
+dotnet run --project src/ProductsApi.Api/ProductsApi.csproj
+```
+
+API: `http://localhost:5231`. Prueba rápida: `GET http://localhost:5231/health`.
+
+## Ejecutar con Docker Compose (opcional)
+
+PowerShell:
+
+```powershell
+$env:POSTGRES_PASSWORD = '<password>'
+docker compose up --build
+```
+
+Bash:
+
+```bash
+export POSTGRES_PASSWORD='<password>'
+docker compose up --build
+```
+
+El comando `docker compose up --build` es igual en ambos. API: `http://localhost:8080`. Seq: `http://localhost:8081`.
+
 ## Endpoints
 
 - `GET /v1/api/products?search=`
@@ -44,39 +201,6 @@ El contrato OpenAPI se publica en `/openapi/v1.json` y la UI de Scalar en `/scal
 Propiedades filtrables en Seq: `Application`, `Environment`, `Version`, `MachineName`, `PodName`, `PodNamespace`, `NodeName`, `PodIp`, `ThreadId`, `ProcessId`, `CorrelationId`, `RequestHost`, `ClientIp`, `UserAgent`, `RequestMethod`, `RequestPath`, `StatusCode`, `ElapsedMs`, `Endpoint`. No se registran cuerpos de request/response.
 
 Configuracion por variable de entorno: `Serilog__MinimumLevel__Default`, `Seq__ServerUrl` (vacio = solo consola) y `Seq__ApiKey` (vacio en este proyecto). No hay credenciales versionadas.
-
-### Docker Compose
-
-PowerShell:
-
-```powershell
-$env:POSTGRES_PASSWORD = '<password>'
-docker compose up --build
-```
-
-Bash:
-
-```bash
-export POSTGRES_PASSWORD='<password>'
-docker compose up --build
-```
-
-El comando `docker compose up --build` es igual en ambos; solo cambia la forma de exportar la clave. La UI de Seq queda en `http://localhost:8081` y la ingesta en `http://localhost:5341`. Enviar `X-Correlation-Id: demo-123` en cualquier request para correlacionar los eventos.
-
-### Minikube
-
-Para Bash o PowerShell
-
-```bash
-kubectl apply -f k8s/seq/
-minikube service seq-ui -n logging --url
-```
-
-Si la API corre fuera del cluster, exponer la ingesta:
-
-```bash
-kubectl -n logging port-forward svc/seq 5341:5341
-```
 
 Filtros utiles en Seq: `@Level = 'Warning'`, `StatusCode >= 500`, `PodName = 'products-api-...'` y `CorrelationId = 'demo-123'`.
 
