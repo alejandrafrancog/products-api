@@ -1,6 +1,7 @@
 using ProductsApi.Application.Abstractions.Messaging;
 using ProductsApi.Domain.Products;
 using FluentValidation;
+using Microsoft.Extensions.Logging;
 
 namespace ProductsApi.Application.Products.Commands.CreateProduct;
 
@@ -22,7 +23,8 @@ internal sealed class CreateProductCommandValidator : AbstractValidator<CreatePr
 internal sealed class CreateProductCommandHandler(
     IProductRepository repository,
     IUnitOfWork unitOfWork,
-    TimeProvider timeProvider) : ICommandHandler<CreateProductCommand, ProductResponse>
+    TimeProvider timeProvider,
+    ILogger<CreateProductCommandHandler> logger) : ICommandHandler<CreateProductCommand, ProductResponse>
 {
     public async Task<ProductResponse> Handle(CreateProductCommand command, CancellationToken ct)
     {
@@ -34,6 +36,8 @@ internal sealed class CreateProductCommandHandler(
 
         repository.Add(product);
         await unitOfWork.SaveChangesAsync(ct); // INSERT ... Retorna el id (IDENTITY de PostgreSQL)
+        logger.LogInformation("Producto creado {ProductId} {ProductName} (stock {Stock}, precio {Price})",
+            product.Id, product.Name, product.Stock, product.Price);
 
         return product.ToResponse();
     }

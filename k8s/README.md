@@ -37,7 +37,14 @@ kubectl create secret generic products-api-secret \
   --dry-run=client -o yaml | kubectl apply -f -
 ```
 
-Los comandos de despliegue son iguales en Bash y PowerShell:
+Seq se despliega primero. Los comandos son iguales en Bash y PowerShell:
+
+```bash
+kubectl apply -f k8s/seq/
+minikube service seq-ui -n logging --url
+```
+
+Los comandos de despliegue de la API son iguales en Bash y PowerShell:
 
 ```bash
 minikube start
@@ -53,13 +60,14 @@ kubectl apply -f k8s/service.yaml
 kubectl port-forward service/products-api 9090:80
 ```
 
-El stock minimo se configura en `k8s/configmap.yaml` con `ProductSettings__MinimumStock`.
+El stock minimo, los niveles de Serilog y la URL de Seq se configuran en `k8s/configmap.yaml`.
 
 ## Archivos
 
 | Archivo | Funcion |
 |---|---|
-| `configmap.yaml` | Configuracion no sensible de la API; incluye `ProductSettings__MinimumStock`. |
+| `configmap.yaml` | Configuracion no sensible: stock minimo, niveles de Serilog y URL de Seq. |
+| `seq/` | Manifiestos de Seq en el namespace `logging`. |
 | `secret.yaml` | No se versiona; se crea con `kubectl create secret` desde variables de entorno. |
 | `postgres-init-configmap.yaml` | Scripts SQL de `db/init` montados en PostgreSQL. |
 | `postgres.yaml` | PVC, Deployment y Service de PostgreSQL. |

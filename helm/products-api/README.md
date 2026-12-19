@@ -4,6 +4,8 @@ Despliega la API y PostgreSQL en Minikube. La imagen se construye con el `Docker
 
 No hay credenciales en `values.yaml`. Los valores sensibles se pasan por variable de entorno al ejecutar Helm.
 
+Seq debe estar desplegado antes con `kubectl apply -f k8s/seq/`; ese comando es igual en Bash y PowerShell. El chart configura los niveles de Serilog y `configMap.seqServerUrl`, que por defecto apunta al servicio interno de Seq.
+
 Los comandos de minikube son iguales en Bash y PowerShell:
 
 ```bash
@@ -52,7 +54,7 @@ kubectl get pods,service -n products-api
 kubectl port-forward -n products-api service/products-api 9090:80
 ```
 
-El valor `configMap.minimumStock` se aplica a `ProductSettings__MinimumStock` y se usa para validar el stock minimo en POST, PUT y PATCH.
+El valor `configMap.minimumStock` se aplica a `ProductSettings__MinimumStock` y se usa para validar el stock minimo en POST, PUT y PATCH. Los valores `configMap.serilog*` y `configMap.seqServerUrl` controlan la observabilidad.
 
 ## Archivos del chart
 
@@ -60,9 +62,9 @@ El valor `configMap.minimumStock` se aplica a `ProductSettings__MinimumStock` y 
 |---|---|
 | `Chart.yaml` | Nombre, descripcion y version del chart. |
 | `values.yaml` | Valores parametrizables: imagen, stock minimo y recursos. |
-| `templates/configmap.yaml` | Configuracion de la API, incluido `ProductSettings__MinimumStock`. |
+| `templates/configmap.yaml` | Configuracion de la API: stock minimo, niveles de Serilog y URL de Seq. |
 | `templates/secret.yaml` | Genera el Secret con los valores recibidos por valores de Helm. |
-| `templates/deployment.yaml` | Deployment de la API con probes y checksum del ConfigMap. |
+| `templates/deployment.yaml` | Deployment con probes, checksum del ConfigMap y metadata del pod para los logs. |
 | `templates/service.yaml` | Service `ClusterIP` de la API. |
 | `templates/postgres.yaml` | PVC, Deployment y Service de PostgreSQL. |
 | `templates/postgres-init-configmap.yaml` | ConfigMap con los scripts SQL iniciales. |

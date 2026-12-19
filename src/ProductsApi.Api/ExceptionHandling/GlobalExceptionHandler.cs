@@ -1,9 +1,10 @@
 using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Npgsql;
+using ProductsApi.Api.Middleware;
 using ProductsApi.Application.Common;
 using ProductsApi.Domain;
-using Npgsql;
 
 namespace ProductsApi.Api.ExceptionHandling;
 
@@ -50,7 +51,14 @@ public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetails
         };
 
         if (problem.Status >= StatusCodes.Status500InternalServerError)
-            logger.LogError(exception, "Error no controlado");
+        {
+            logger.LogError(exception, "{ErrorTitle}: {ExceptionType}", problem.Title, exception.GetType().Name);
+        }
+        else
+        {
+            context.Items[RequestLoggingMiddleware.ErrorItemKey] = $"| {problem.Title}: {Resumen(exception, problem)}";
+            logger.LogWarning("Excepcion {ExceptionType} traducida a {StatusCode}", exception.GetType().Name, problem.Status);
+        }
 
         context.Response.StatusCode = problem.Status!.Value;
         return await problemDetails.TryWriteAsync(new ProblemDetailsContext
@@ -60,6 +68,12 @@ public sealed class GlobalExceptionHandler(IProblemDetailsService problemDetails
             ProblemDetails = problem
         });
     }
+
+    private static string Resumen(Exception exception, ProblemDetails problem) => exception switch
+    {
+        ValidationException ve => string.Join("; ", ve.Errors.Select(e => $"{e.PropertyName}: {e.ErrorMessage}")),
+        _ => problem.Detail ?? exception.Message
+    };
 
     private static bool EsFallaDeConexion(Exception exception)
     {
